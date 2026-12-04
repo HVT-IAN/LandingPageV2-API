@@ -14,6 +14,7 @@ from .migrations import ensure_rich_text_schema
 from .models import About, SiteSettings, User
 from .routers import admin, auth, public
 from .security import hash_password
+from . import analytics_service
 
 
 def init_db():

@@ -8,16 +8,29 @@ from .config import settings
 _hits: dict[str, list[float]] = {}
 LIMIT, WINDOW = 3, 3600
 
+# ---- Ingesta de analítica: 120 eventos cada 5 minutos por IP ----
+_analytics_hits: dict[str, list[float]] = {}
+ANALYTICS_LIMIT, ANALYTICS_WINDOW = 120, 300
 
-def rate_limited(ip: str) -> bool:
+
+def _too_many(hits: dict[str, list[float]], ip: str, limit: int, window: int) -> bool:
     now = time.time()
-    recent = [t for t in _hits.get(ip, []) if now - t < WINDOW]
-    if len(recent) >= LIMIT:
-        _hits[ip] = recent
+    recent = [t for t in hits.get(ip, []) if now - t < window]
+    if len(recent) >= limit:
+        hits[ip] = recent
         return True
     recent.append(now)
-    _hits[ip] = recent
+    hits[ip] = recent
     return False
+
+
+def rate_limited(ip: str) -> bool:
+    return _too_many(_hits, ip, LIMIT, WINDOW)
+
+
+def analytics_rate_limited(ip: str) -> bool:
+    """Límite propio: la landing manda varios eventos por visita."""
+    return _too_many(_analytics_hits, ip, ANALYTICS_LIMIT, ANALYTICS_WINDOW)
 
 
 def send_contact_email(name: str, email: str, message: str) -> None:

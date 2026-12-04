@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, EmailStr, Field, StringConstraints
 
@@ -125,6 +125,23 @@ class SocialLinkData(BaseModel):
 
 class SocialLinksData(BaseModel):
     links: list[SocialLinkData]
+
+
+# ---------- Analítica ----------
+class AnalyticsEventIn(BaseModel):
+    """Evento de tráfico enviado por la landing.
+
+    Solo `event` y `session_id` son estrictos: el resto se normaliza en el
+    servidor para que un navegador raro no pierda el evento.
+    """
+
+    event: Literal["page_view", "section_view", "project_open", "outbound_click"]
+    session_id: str = Field(min_length=8, max_length=64)
+    path: str = Field(default="/", max_length=200)
+    section: str = Field(default="", max_length=120)
+    project_slug: str = Field(default="", max_length=120)
+    referrer_host: str = Field(default="", max_length=200)
+    target: str = Field(default="", max_length=200)
 
 
 # ---------- Mensajes ----------

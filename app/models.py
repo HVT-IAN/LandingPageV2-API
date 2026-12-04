@@ -111,3 +111,23 @@ class Message(Base):
     message: Mapped[str] = mapped_column(Text)
     read: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class AnalyticsEvent(Base):
+    """Evento anónimo de tráfico de la landing.
+
+    No guarda IP, user-agent completo ni la URL del referrer: solo el host.
+    La sesión se identifica con un hash, nunca con el identificador original.
+    """
+
+    __tablename__ = "analytics_events"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_name: Mapped[str] = mapped_column(String(40), index=True)
+    path: Mapped[str] = mapped_column(String(200), default="/")
+    section: Mapped[str] = mapped_column(String(120), default="")
+    project_slug: Mapped[str] = mapped_column(String(120), default="", index=True)
+    referrer_host: Mapped[str] = mapped_column(String(120), default="")
+    target: Mapped[str] = mapped_column(String(120), default="")
+    device: Mapped[str] = mapped_column(String(20), default="desktop", index=True)
+    session_hash: Mapped[str] = mapped_column(String(64), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
