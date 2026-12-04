@@ -165,6 +165,10 @@ Invoke-RestMethod -Method Post `
 - No hay atribución entre días: una sesión nueva cada pestaña.
 - La agregación se hace en Python sobre los eventos del rango. Con el volumen de
   un portafolio es suficiente; si crece, se añadirían rollups diarios.
+- Los cortes de día y de mes usan **UTC**, no la zona horaria local. En México
+  (UTC-6) el “hoy” cambia a las 18:00 y el mes cierra a esa misma hora del
+  último día. Si se necesita hora local, habría que guardar la zona del visitante
+  o aplicar un desfase fijo en las consultas.
 
 ## Migración y rollback
 
