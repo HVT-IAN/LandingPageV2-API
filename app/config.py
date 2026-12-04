@@ -46,6 +46,8 @@ class Settings(BaseSettings):
 
     uploads_dir: Path = BASE_DIR / "uploads"
     max_upload_mb: int = 5
+    # Retención de eventos de tráfico: 400 días para sostener la vista anual.
+    analytics_retention_days: int = 400
     # Carpetas opcionales que se sirven en producción
     landing_dir: Path = BASE_DIR / "landing"
     admin_dist_dir: Path = BASE_DIR / "admin-dist"

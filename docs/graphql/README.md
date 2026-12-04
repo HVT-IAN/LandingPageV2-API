@@ -56,10 +56,14 @@ query { projects { id slug title position published featured tags } }
 query { skills { groups { name skills } } }
 query { socialLinks { platform url visible } }
 query { messages(unreadOnly: false, page: 1, pageSize: 20) { total page pageSize items { id name email message read createdAt } } }
+query { metrics(range: LAST_30_DAYS) { totals { pageViews sessions projectOpens contactSubmissions conversionRate } series { bucket label pageViews } } }
 ```
 
 `page` mínimo 1 y `pageSize` 1..100. Igual que REST, los valores fuera de rango se recortan
 y la respuesta devuelve la página y el tamaño efectivos.
+
+`metrics` acepta `LAST_7_DAYS`, `LAST_30_DAYS` o `LAST_365_DAYS`. Los eventos se ingieren
+por `POST /api/v1/public/analytics`; detalles en [METRICAS.md](./METRICAS.md).
 
 ## Mutations
 

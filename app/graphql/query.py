@@ -5,11 +5,11 @@ from __future__ import annotations
 import strawberry
 from strawberry.types import Info
 
-from .. import content_service
+from .. import analytics_service, content_service
 from .context import GraphQLContext
 from .errors import NOT_FOUND, graphql_error, run
-from .types import (About, Health, Landing, Message, MessagePage, Project, SiteSettings, Skills,
-                    SocialLink, UserType)
+from .types import (About, Health, Landing, Message, MessagePage, Metrics, MetricsRange, Project,
+                    SiteSettings, Skills, SocialLink, UserType)
 
 
 def _require_user(info: Info[GraphQLContext]):
@@ -83,3 +83,13 @@ class Query:
             page=page,
             page_size=page_size,
         )
+
+    @strawberry.field(description="Métricas de tráfico web de la landing. Requiere sesión.")
+    def metrics(
+        self,
+        info: Info[GraphQLContext],
+        range: MetricsRange = MetricsRange.LAST_30_DAYS,
+    ) -> Metrics:
+        _require_user(info)
+        snapshot = run(analytics_service.metrics_snapshot, info.context.db, range.value)
+        return Metrics.from_snapshot(snapshot)

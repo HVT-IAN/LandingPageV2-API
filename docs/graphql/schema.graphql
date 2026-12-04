@@ -83,6 +83,69 @@ type MessagePage {
   pageSize: Int!
 }
 
+type Metrics {
+  range: String!
+  rangeStart: String!
+  rangeEnd: String!
+  granularity: String!
+  totals: MetricsTotals!
+  previousTotals: MetricsTotals!
+  today: MetricsToday!
+  avgDaily: Float!
+  bestDay: MetricsPoint
+  series: [MetricsPoint!]!
+  monthly: [MetricsMonth!]!
+  topProjects: [MetricsBreakdown!]!
+  topSections: [MetricsBreakdown!]!
+  topReferrers: [MetricsBreakdown!]!
+  topOutbound: [MetricsBreakdown!]!
+  devices: [MetricsBreakdown!]!
+}
+
+type MetricsBreakdown {
+  key: String!
+  label: String!
+  value: Int!
+}
+
+type MetricsMonth {
+  bucket: String!
+  label: String!
+  pageViews: Int!
+  sessions: Int!
+  projectOpens: Int!
+  contactSubmissions: Int!
+  conversionRate: Float!
+}
+
+type MetricsPoint {
+  bucket: String!
+  label: String!
+  pageViews: Int!
+  sessions: Int!
+  projectOpens: Int!
+}
+
+enum MetricsRange {
+  LAST_7_DAYS
+  LAST_30_DAYS
+  LAST_365_DAYS
+}
+
+type MetricsToday {
+  pageViews: Int!
+  sessions: Int!
+  contactSubmissions: Int!
+}
+
+type MetricsTotals {
+  pageViews: Int!
+  sessions: Int!
+  projectOpens: Int!
+  contactSubmissions: Int!
+  conversionRate: Float!
+}
+
 type Mutation {
   """Inicia sesión y guarda la cookie cms_session."""
   login(email: String!, password: String!): User!
@@ -184,6 +247,9 @@ type Query {
 
   """Mensajes paginados, más recientes primero."""
   messages(unreadOnly: Boolean! = false, page: Int! = 1, pageSize: Int! = 20): MessagePage!
+
+  """Métricas de tráfico web de la landing. Requiere sesión."""
+  metrics(range: MetricsRange! = LAST_30_DAYS): Metrics!
 }
 
 input SettingsInput {
