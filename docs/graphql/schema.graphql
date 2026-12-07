@@ -16,6 +16,39 @@ input AboutInput {
   photoAlt: String! = ""
 }
 
+type BlogPost {
+  id: Int!
+  slug: String!
+  title: String!
+  excerpt: String!
+  contentHtml: String!
+  dateLabel: String!
+  published: Boolean!
+  position: Int!
+  tags: [String!]!
+  createdAt: String!
+}
+
+input BlogPostCreateInput {
+  slug: String!
+  title: String!
+  excerpt: String! = ""
+  contentHtml: String! = ""
+  dateLabel: String! = ""
+  published: Boolean! = true
+  tags: [String!]! = []
+}
+
+input BlogPostUpdateInput {
+  slug: String
+  title: String
+  excerpt: String
+  contentHtml: String
+  dateLabel: String
+  published: Boolean
+  tags: [String!]
+}
+
 input ContactInput {
   name: String!
   email: String!
@@ -132,6 +165,11 @@ enum MetricsRange {
   LAST_365_DAYS
 }
 
+enum MetricsPage {
+  LANDING
+  DEV_BLOG
+}
+
 type MetricsToday {
   pageViews: Int!
   sessions: Int!
@@ -164,6 +202,18 @@ type Mutation {
   replaceSocialLinks(links: [SocialLinkInput!]!): [SocialLink!]!
   markMessageRead(id: Int!): Boolean!
   deleteMessage(id: Int!): Boolean!
+
+  """Crea un artículo del DevBlog (requiere sesión)."""
+  createBlogPost(input: BlogPostCreateInput!): BlogPost!
+
+  """Actualiza un artículo del DevBlog (requiere sesión)."""
+  updateBlogPost(id: Int!, input: BlogPostUpdateInput!): BlogPost!
+
+  """Publica o despublica un artículo (requiere sesión)."""
+  publishBlogPost(id: Int!, published: Boolean! = true): BlogPost!
+
+  """Elimina un artículo del DevBlog (requiere sesión)."""
+  deleteBlogPost(id: Int!): Boolean!
 
   """Sube JPG/PNG/WebP (máx. 5 MB) y devuelve la URL en WebP."""
   uploadImage(file: Upload!): UploadResult!
@@ -248,8 +298,17 @@ type Query {
   """Mensajes paginados, más recientes primero."""
   messages(unreadOnly: Boolean! = false, page: Int! = 1, pageSize: Int! = 20): MessagePage!
 
-  """Métricas de tráfico web de la landing. Requiere sesión."""
-  metrics(range: MetricsRange! = LAST_30_DAYS): Metrics!
+  """Métricas de tráfico web por página (landing o DevBlog). Requiere sesión."""
+  metrics(range: MetricsRange! = LAST_30_DAYS, page: MetricsPage! = LANDING): Metrics!
+
+  """Artículos publicados del DevBlog (público)."""
+  blogPosts: [BlogPost!]!
+
+  """Un artículo publicado por su slug (público)."""
+  blogPost(slug: String!): BlogPost!
+
+  """Todos los artículos, incluidos borradores (requiere sesión)."""
+  blogPostsAdmin: [BlogPost!]!
 }
 
 input SettingsInput {

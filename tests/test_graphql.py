@@ -327,3 +327,70 @@ def test_public_landing_shape(client):
     assert [l["platform"] for l in landing["socialLinks"]] == ["github"]
     assert landing["projects"]  # los publicados del seed
     assert {p["slug"] for p in landing["projects"]} == {"deco-one", "proyecto-2", "proyecto-3"}
+
+# ---------------- Blog ----------------
+def test_blog_graphql_crud_and_filters(client):
+    login(client)
+
+    created = ok(
+        client,
+        """
+        mutation {
+          createBlogPost(input: {
+            slug: "gql-post"
+            title: "Post GraphQL"
+            excerpt: "Resumen"
+            contentHtml: "<p>Contenido</p><script>alert(1)</script>"
+            dateLabel: "Diciembre 2026"
+            tags: ["gql", "devblog"]
+          }) { id slug title excerpt contentHtml published position tags createdAt }
+        }
+        """,
+    )["createBlogPost"]
+    post_id = created["id"]
+    assert created["slug"] == "gql-post"
+    assert "<script" not in created["contentHtml"]
+    assert created["published"] is True
+    assert created["tags"] == ["gql", "devblog"]
+
+    posts = ok(client, "{ blogPosts { slug } }")["blogPosts"]
+    assert "gql-post" in {p["slug"] for p in posts}
+    single = ok(client, '{ blogPost(slug: "gql-post") { slug title } }')["blogPost"]
+    assert single["title"] == "Post GraphQL"
+
+    assert (
+        error_code(
+            client,
+            'mutation { createBlogPost(input: { slug: "gql-post", title: "X" }) { id } }',
+        )
+        == "CONFLICT"
+    )
+
+    updated = ok(
+        client,
+        f"mutation {{ updateBlogPost(id: {post_id}, input: {{ published: false }}) {{ published }} }}",
+    )["updateBlogPost"]
+    assert updated["published"] is False
+    assert "gql-post" not in {p["slug"] for p in ok(client, "{ blogPosts { slug } }")["blogPosts"]}
+    assert "gql-post" in {
+        p["slug"] for p in ok(client, "{ blogPostsAdmin { slug } }")["blogPostsAdmin"]
+    }
+
+    assert ok(
+        client, f"mutation {{ publishBlogPost(id: {post_id}, published: true) {{ published }} }}"
+    )["publishBlogPost"]["published"] is True
+
+    assert ok(client, f"mutation {{ deleteBlogPost(id: {post_id}) }}")["deleteBlogPost"] is True
+    assert error_code(client, "mutation { deleteBlogPost(id: 999999) }") == "NOT_FOUND"
+
+
+def test_blog_graphql_requires_session(client):
+    anonymous = TestClient(app)
+    assert error_code(anonymous, "{ blogPostsAdmin { id } }") == "UNAUTHENTICATED"
+    assert (
+        error_code(
+            anonymous,
+            'mutation { createBlogPost(input: { slug: "x", title: "X" }) { id } }',
+        )
+        == "UNAUTHENTICATED"
+    )

@@ -29,6 +29,9 @@ _COLUMNS: dict[str, dict[str, str]] = {
         "content_columns": "INTEGER NOT NULL DEFAULT 1",
         "content_align": "VARCHAR(20) NOT NULL DEFAULT 'left'",
     },
+    "analytics_events": {
+        "page": "VARCHAR(40) NOT NULL DEFAULT 'landing'",
+    },
 }
 
 

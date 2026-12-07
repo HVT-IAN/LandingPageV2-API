@@ -113,6 +113,20 @@ class Message(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class BlogPost(Base):
+    __tablename__ = "blog_posts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    slug: Mapped[str] = mapped_column(String(120), unique=True, index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    excerpt: Mapped[str] = mapped_column(Text, default="")
+    content_html: Mapped[str] = mapped_column(Text, default="")
+    date_label: Mapped[str] = mapped_column(String(60), default="")
+    published: Mapped[bool] = mapped_column(Boolean, default=True)
+    position: Mapped[int] = mapped_column(Integer, default=0, index=True)
+    tags: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class AnalyticsEvent(Base):
     """Evento anónimo de tráfico de la landing.
 
@@ -123,6 +137,7 @@ class AnalyticsEvent(Base):
     __tablename__ = "analytics_events"
     id: Mapped[int] = mapped_column(primary_key=True)
     event_name: Mapped[str] = mapped_column(String(40), index=True)
+    page: Mapped[str] = mapped_column(String(40), default="landing", index=True)
     path: Mapped[str] = mapped_column(String(200), default="/")
     section: Mapped[str] = mapped_column(String(120), default="")
     project_slug: Mapped[str] = mapped_column(String(120), default="", index=True)

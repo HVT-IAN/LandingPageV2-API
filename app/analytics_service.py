@@ -121,6 +121,7 @@ def ingest_event(db: Session, data: AnalyticsEventIn, request: Request) -> bool:
     db.add(
         AnalyticsEvent(
             event_name=data.event,
+            page=data.page,
             path=path,
             section=_clean_text(data.section) if data.event == "section_view" else "",
             project_slug=(
@@ -192,7 +193,9 @@ def _range_bounds(
     return start, now, granularity, buckets, previous_start
 
 
-def _window_totals(db: Session, start: datetime, end: datetime | None = None) -> dict:
+def _window_totals(
+    db: Session, start: datetime, end: datetime | None = None, page: str | None = None
+) -> dict:
     """Totales de una ventana temporal, listos para GraphQL."""
 
     event_filters = [AnalyticsEvent.created_at >= start]
@@ -200,6 +203,8 @@ def _window_totals(db: Session, start: datetime, end: datetime | None = None) ->
     if end is not None:
         event_filters.append(AnalyticsEvent.created_at < end)
         message_filters.append(Message.created_at < end)
+    if page:
+        event_filters.append(AnalyticsEvent.page == page)
 
     rows = db.scalars(select(AnalyticsEvent).where(*event_filters)).all()
     page_views = 0
@@ -212,9 +217,12 @@ def _window_totals(db: Session, start: datetime, end: datetime | None = None) ->
         elif row.event_name == "project_open":
             project_opens += 1
 
-    contacts = (
-        db.scalar(select(func.count()).select_from(Message).where(*message_filters)) or 0
-    )
+    # El formulario de contacto vive solo en la landing.
+    contacts = 0
+    if page in (None, "landing"):
+        contacts = (
+            db.scalar(select(func.count()).select_from(Message).where(*message_filters)) or 0
+        )
     total_sessions = len(sessions)
     return {
         "pageViews": page_views,
@@ -227,7 +235,7 @@ def _window_totals(db: Session, start: datetime, end: datetime | None = None) ->
     }
 
 
-def _monthly_series(db: Session) -> list[dict]:
+def _monthly_series(db: Session, page: str | None = None) -> list[dict]:
     """Siempre 12 meses, independiente del rango visible."""
 
     now = _utc_now()
@@ -253,9 +261,10 @@ def _monthly_series(db: Session) -> list[dict]:
         for key, label in months
     }
 
-    rows = db.scalars(
-        select(AnalyticsEvent).where(AnalyticsEvent.created_at >= start)
-    ).all()
+    event_filters = [AnalyticsEvent.created_at >= start]
+    if page:
+        event_filters.append(AnalyticsEvent.page == page)
+    rows = db.scalars(select(AnalyticsEvent).where(*event_filters)).all()
     for row in rows:
         bucket = buckets.get(_as_utc(row.created_at).strftime("%Y-%m"))
         if bucket is None:
@@ -266,7 +275,9 @@ def _monthly_series(db: Session) -> list[dict]:
         elif row.event_name == "project_open":
             bucket["projectOpens"] += 1
 
-    messages = db.scalars(select(Message).where(Message.created_at >= start)).all()
+    messages = []
+    if page in (None, "landing"):
+        messages = db.scalars(select(Message).where(Message.created_at >= start)).all()
     for message in messages:
         bucket = buckets.get(_as_utc(message.created_at).strftime("%Y-%m"))
         if bucket is not None:
@@ -300,11 +311,15 @@ def _breakdown(values: dict[str, int], labels: dict[str, str] | None = None) -> 
     ]
 
 
-def metrics_snapshot(db: Session, range_key: str = "last_30_days") -> dict:
+def metrics_snapshot(
+    db: Session, range_key: str = "last_30_days", page: str | None = None
+) -> dict:
     """Agrega el rango pedido. Compatible con SQLite y PostgreSQL."""
 
     if range_key not in RANGES:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Rango de métricas inválido")
+    if page not in (None, "landing", "devblog"):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Página de métricas inválida")
 
     start, end, granularity, buckets, previous_start = _range_bounds(range_key)
 
@@ -319,9 +334,15 @@ def metrics_snapshot(db: Session, range_key: str = "last_30_days") -> dict:
         for key, label in buckets
     }
 
+    event_filters = [
+        AnalyticsEvent.created_at >= start,
+        AnalyticsEvent.created_at <= end,
+    ]
+    if page:
+        event_filters.append(AnalyticsEvent.page == page)
     rows = db.scalars(
         select(AnalyticsEvent)
-        .where(AnalyticsEvent.created_at >= start, AnalyticsEvent.created_at <= end)
+        .where(*event_filters)
         .order_by(AnalyticsEvent.created_at)
     ).all()
 
@@ -378,9 +399,9 @@ def metrics_snapshot(db: Session, range_key: str = "last_30_days") -> dict:
         }
 
     days_in_range = RANGES[range_key][0]
-    totals = _window_totals(db, start, end)
+    totals = _window_totals(db, start, end, page)
     today_start = datetime(end.year, end.month, end.day, tzinfo=timezone.utc)
-    today = _window_totals(db, today_start, end)
+    today = _window_totals(db, today_start, end, page)
 
     return {
         "range": range_key,
@@ -388,7 +409,7 @@ def metrics_snapshot(db: Session, range_key: str = "last_30_days") -> dict:
         "rangeEnd": end.isoformat(),
         "granularity": granularity,
         "totals": totals,
-        "previousTotals": _window_totals(db, previous_start, start),
+        "previousTotals": _window_totals(db, previous_start, start, page),
         "today": {
             "pageViews": today["pageViews"],
             "sessions": today["sessions"],
@@ -406,7 +427,7 @@ def metrics_snapshot(db: Session, range_key: str = "last_30_days") -> dict:
             }
             for item in series.values()
         ],
-        "monthly": _monthly_series(db),
+        "monthly": _monthly_series(db, page),
         "topProjects": _breakdown(projects, project_titles),
         "topSections": _breakdown(sections, SECTION_LABELS),
         "topReferrers": _breakdown(referrers),

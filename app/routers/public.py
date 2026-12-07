@@ -1,4 +1,4 @@
-from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from .. import analytics_service, content_service
@@ -12,6 +12,28 @@ router = APIRouter(prefix="/public", tags=["public"])
 @router.get("/landing")
 def landing(db: Session = Depends(get_db)):
     return content_service.landing_payload(db)
+
+
+# ---------------- Blog ----------------
+@router.get("/blog")
+def blog_posts(db: Session = Depends(get_db)):
+    return content_service.blog_posts_payload(db)
+
+
+@router.get("/blog/recent")
+def blog_recent(limit: int = Query(default=3, ge=1, le=20), db: Session = Depends(get_db)):
+    data = content_service.blog_posts_payload(db)
+    return {"posts": data["posts"][:limit]}
+
+
+@router.get("/blog/tags")
+def blog_tags(db: Session = Depends(get_db)):
+    return content_service.blog_tags_payload(db)
+
+
+@router.get("/blog/{slug}")
+def blog_post(slug: str, db: Session = Depends(get_db)):
+    return content_service.blog_post_by_slug(db, slug)
 
 
 @router.post("/contact", status_code=status.HTTP_202_ACCEPTED)

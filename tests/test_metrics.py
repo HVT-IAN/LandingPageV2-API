@@ -76,6 +76,7 @@ def event_payload(**overrides):
     data = {
         "event": "page_view",
         "session_id": "sesion-de-prueba-0001",
+        "page": "landing",
         "path": "/",
         "section": "",
         "project_slug": "",
@@ -98,6 +99,7 @@ def add_event(event, session, days_ago=0, **fields):
         db.add(
             AnalyticsEvent(
                 event_name=event,
+                page=fields.get("page", "landing"),
                 path=fields.get("path", "/"),
                 section=fields.get("section", ""),
                 project_slug=fields.get("project_slug", ""),
@@ -260,3 +262,53 @@ def test_prune_events_keeps_recent_rows(client):
     with SessionLocal() as db:
         remaining = db.scalars(select(AnalyticsEvent)).all()
     assert [row.session_hash for row in remaining] == ["reciente"]
+
+
+# ---------------- Métricas por página ----------------
+PAGE_METRICS_QUERY = """
+query PageMetrics($range: MetricsRange!, $page: MetricsPage!) {
+  metrics(range: $range, page: $page) {
+    totals { pageViews sessions contactSubmissions }
+    topSections { key value }
+  }
+}
+"""
+
+
+def test_ingest_stores_page(client):
+    clear_analytics()
+
+    assert client.post(
+        f"{API}/public/analytics",
+        json=event_payload(page="devblog", path="/devblog.html"),
+    ).status_code == 204
+
+    with SessionLocal() as db:
+        row = db.scalars(select(AnalyticsEvent)).one()
+        assert row.page == "devblog"
+        assert row.path == "/devblog.html"
+
+
+def test_metrics_filters_by_page(client):
+    clear_analytics()
+
+    add_event("page_view", "l1", page="landing")
+    add_event("page_view", "l2", page="landing")
+    add_event("page_view", "d1", page="devblog")
+    add_event("section_view", "d1", page="devblog", section="post:mi-post")
+
+    login(client)
+
+    landing = gql(
+        client, PAGE_METRICS_QUERY, {"range": "LAST_30_DAYS", "page": "LANDING"}
+    )["data"]["metrics"]
+    devblog = gql(
+        client, PAGE_METRICS_QUERY, {"range": "LAST_30_DAYS", "page": "DEV_BLOG"}
+    )["data"]["metrics"]
+
+    assert landing["totals"]["pageViews"] == 2
+    assert landing["totals"]["sessions"] == 2
+    assert devblog["totals"]["pageViews"] == 1
+    assert devblog["totals"]["sessions"] == 1
+    assert landing["topSections"] == []
+    assert devblog["topSections"] == [{"key": "post:mi-post", "value": 1}]

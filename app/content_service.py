@@ -19,10 +19,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .config import settings
-from .models import About, Message, Project, SiteSettings, Skill, SkillGroup, SocialLink, User
+from .models import About, BlogPost, Message, Project, SiteSettings, Skill, SkillGroup, SocialLink, User
 from .sanitize import sanitize_rich_html
 from .schemas import (
     AboutData,
+    BlogPostCreate,
+    BlogPostUpdate,
     ContactIn,
     ProjectCreate,
     ProjectUpdate,
@@ -257,6 +259,122 @@ def create_contact_message(db: Session, ip: str, data: ContactIn) -> bool:
     db.add(Message(name=data.name.strip(), email=data.email, message=data.message.strip()))
     db.commit()
     return True
+
+
+# ---------------- Blog ----------------
+def _blog_post_json(p: BlogPost) -> dict:
+    """Mismo contrato camelCase que consume la página DevBlog."""
+    return {
+        "id": p.id,
+        "slug": p.slug,
+        "title": p.title,
+        "excerpt": p.excerpt or "",
+        "contentHtml": sanitize_rich_html(p.content_html),
+        "dateLabel": p.date_label or "",
+        "published": p.published,
+        "position": p.position,
+        "tags": list(p.tags or []),
+        "createdAt": p.created_at.isoformat() if p.created_at else "",
+    }
+
+
+def list_blog_posts(db: Session) -> list[BlogPost]:
+    return list(
+        db.scalars(select(BlogPost).order_by(BlogPost.position, BlogPost.id)).all()
+    )
+
+
+def blog_posts_payload(db: Session, published_only: bool = True) -> dict:
+    stmt = select(BlogPost)
+    if published_only:
+        stmt = stmt.where(BlogPost.published.is_(True))
+    rows = db.scalars(stmt.order_by(BlogPost.position, BlogPost.id)).all()
+    return {"posts": [_blog_post_json(p) for p in rows], "total": len(rows)}
+
+
+def get_blog_post_by_slug_row(db: Session, slug: str) -> BlogPost:
+    row = db.scalar(
+        select(BlogPost).where(BlogPost.slug == slug, BlogPost.published.is_(True))
+    )
+    if not row:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Artículo no encontrado")
+    return row
+
+
+def blog_post_by_slug(db: Session, slug: str) -> dict:
+    return _blog_post_json(get_blog_post_by_slug_row(db, slug))
+
+
+def blog_tags_payload(db: Session) -> dict:
+    tags: set[str] = set()
+    for row in db.scalars(select(BlogPost).where(BlogPost.published.is_(True))).all():
+        for tag in row.tags or []:
+            text = str(tag).strip()
+            if text:
+                tags.add(text)
+    return {"tags": sorted(tags, key=str.lower)}
+
+
+def create_blog_post(db: Session, data: BlogPostCreate) -> BlogPost:
+    last = db.scalar(select(func.max(BlogPost.position))) or 0
+    post = BlogPost(
+        slug=data.slug,
+        title=data.title.strip(),
+        excerpt=data.excerpt.strip(),
+        content_html=sanitize_rich_html(data.content_html),
+        date_label=data.date_label,
+        published=data.published,
+        position=last + 1,
+        tags=[t.strip() for t in data.tags if t.strip()],
+    )
+    db.add(post)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "Ya existe un artículo con ese slug")
+    db.refresh(post)
+    return post
+
+
+def update_blog_post(db: Session, post_id: int, data: BlogPostUpdate) -> BlogPost:
+    post = db.get(BlogPost, post_id)
+    if not post:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Artículo no encontrado")
+    values = data.model_dump(exclude_unset=True)
+    if "content_html" in values:
+        values["content_html"] = sanitize_rich_html(values["content_html"])
+    if "tags" in values:
+        values["tags"] = [t.strip() for t in values["tags"] if str(t).strip()]
+    if "title" in values:
+        values["title"] = values["title"].strip()
+    for key, value in values.items():
+        setattr(post, key, value)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "Ya existe un artículo con ese slug")
+    db.refresh(post)
+    return post
+
+
+def set_blog_post_published(db: Session, post_id: int, published: bool) -> BlogPost:
+    post = db.get(BlogPost, post_id)
+    if not post:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Artículo no encontrado")
+    post.published = published
+    db.commit()
+    db.refresh(post)
+    return post
+
+
+def delete_blog_post(db: Session, post_id: int) -> None:
+    post = db.get(BlogPost, post_id)
+    if not post:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Artículo no encontrado")
+    db.delete(post)
+    db.commit()
 
 
 # ---------------- Payload de la landing ----------------
