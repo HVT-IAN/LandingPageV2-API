@@ -124,3 +124,48 @@ def test_settings_about_and_lists_still_work(client):
 
     body = {"groups": [{"name": "Único", "skills": ["Python"]}]}
     assert client.put(f"{API}/admin/skills", json=body).json() == body
+
+def test_blog_crud_public_and_publish(client):
+    """BlogPost: CRUD admin, filtrado de publicados y borradores."""
+    login(client)
+
+    payload = {
+        "slug": "mi-primer-post",
+        "title": "Mi primer post",
+        "excerpt": "Resumen",
+        "content_html": "<p>Hola <strong>mundo</strong></p><script>alert(1)</script>",
+        "date_label": "Diciembre 2026",
+        "tags": ["fastapi", " devblog ", ""],
+    }
+    r = client.post(f"{API}/admin/blog-posts", json=payload)
+    assert r.status_code == 201, r.text
+    post = r.json()
+    post_id = post["id"]
+    assert post["slug"] == "mi-primer-post"
+    assert post["tags"] == ["fastapi", "devblog"]
+    assert "<script" not in post["content_html"]
+    assert "<strong>mundo</strong>" in post["content_html"]
+
+    assert client.post(f"{API}/admin/blog-posts", json=payload).status_code == 409
+
+    public = client.get(f"{API}/public/blog").json()
+    assert public["total"] == 1 and public["posts"][0]["slug"] == "mi-primer-post"
+    assert client.get(f"{API}/public/blog/mi-primer-post").status_code == 200
+    assert client.get(f"{API}/public/blog/no-existe").status_code == 404
+    assert client.get(f"{API}/public/blog/recent?limit=3").json()["posts"][0]["slug"] == "mi-primer-post"
+    assert "fastapi" in client.get(f"{API}/public/blog/tags").json()["tags"]
+
+    r = client.patch(f"{API}/admin/blog-posts/{post_id}/publish?published=false")
+    assert r.status_code == 200 and r.json()["published"] is False
+    assert client.get(f"{API}/public/blog").json()["total"] == 0
+    assert len(client.get(f"{API}/admin/blog-posts").json()) == 1
+
+    r = client.patch(
+        f"{API}/admin/blog-posts/{post_id}",
+        json={"title": "Titulo editado", "published": True},
+    )
+    assert r.status_code == 200 and r.json()["title"] == "Titulo editado"
+    assert client.get(f"{API}/public/blog").json()["total"] == 1
+
+    assert client.delete(f"{API}/admin/blog-posts/{post_id}").status_code == 204
+    assert client.get(f"{API}/admin/blog-posts").json() == []

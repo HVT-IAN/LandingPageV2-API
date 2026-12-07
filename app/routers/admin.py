@@ -5,8 +5,9 @@ from .. import content_service
 from ..config import settings
 from ..database import get_db
 from ..deps import current_user
-from ..schemas import (AboutData, MessageOut, OrderIn, ProjectCreate, ProjectOut, ProjectUpdate,
-                       SettingsData, SkillsData, SocialLinksData)
+from ..schemas import (AboutData, BlogPostCreate, BlogPostOut, BlogPostUpdate, MessageOut, OrderIn,
+                       ProjectCreate, ProjectOut, ProjectUpdate, SettingsData, SkillsData,
+                       SocialLinksData)
 
 # Todas las rutas de este router exigen sesión
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(current_user)])
@@ -107,3 +108,31 @@ def mark_read(message_id: int, db: Session = Depends(get_db)):
 @router.delete("/messages/{message_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_message(message_id: int, db: Session = Depends(get_db)):
     content_service.delete_message(db, message_id)
+
+
+# ---------------- Blog ----------------
+@router.get("/blog-posts", response_model=list[BlogPostOut])
+def list_blog_posts(db: Session = Depends(get_db)):
+    return [BlogPostOut.from_model(p) for p in content_service.list_blog_posts(db)]
+
+
+@router.post("/blog-posts", response_model=BlogPostOut, status_code=status.HTTP_201_CREATED)
+def create_blog_post(data: BlogPostCreate, db: Session = Depends(get_db)):
+    return BlogPostOut.from_model(content_service.create_blog_post(db, data))
+
+
+@router.patch("/blog-posts/{blog_post_id}", response_model=BlogPostOut)
+def update_blog_post(blog_post_id: int, data: BlogPostUpdate, db: Session = Depends(get_db)):
+    return BlogPostOut.from_model(content_service.update_blog_post(db, blog_post_id, data))
+
+
+@router.patch("/blog-posts/{blog_post_id}/publish", response_model=BlogPostOut)
+def publish_blog_post(blog_post_id: int, published: bool = True, db: Session = Depends(get_db)):
+    return BlogPostOut.from_model(
+        content_service.set_blog_post_published(db, blog_post_id, published)
+    )
+
+
+@router.delete("/blog-posts/{blog_post_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_blog_post(blog_post_id: int, db: Session = Depends(get_db)):
+    content_service.delete_blog_post(db, blog_post_id)

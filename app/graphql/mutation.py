@@ -13,8 +13,8 @@ from ..services import send_contact_email
 from . import inputs
 from .context import GraphQLContext
 from .errors import run
-from .types import (About, ContactResult, Project, SiteSettings, Skills, SocialLink, UploadResult,
-                    UserType)
+from .types import (About, BlogPost, ContactResult, Project, SiteSettings, Skills, SocialLink,
+                    UploadResult, UserType)
 
 
 def _require_user(info: Info[GraphQLContext]):
@@ -114,6 +114,39 @@ class Mutation:
     def delete_message(self, info: Info[GraphQLContext], id: int) -> bool:
         _require_user(info)
         run(content_service.delete_message, info.context.db, id)
+        return True
+
+    # ---------------- Blog ----------------
+    @strawberry.mutation
+    def create_blog_post(
+        self, info: Info[GraphQLContext], input: inputs.BlogPostCreateInput
+    ) -> BlogPost:
+        _require_user(info)
+        data = run(inputs.blog_post_create, input)
+        row = run(content_service.create_blog_post, info.context.db, data)
+        return BlogPost.from_model(row)
+
+    @strawberry.mutation
+    def update_blog_post(
+        self, info: Info[GraphQLContext], id: int, input: inputs.BlogPostUpdateInput
+    ) -> BlogPost:
+        _require_user(info)
+        data = run(inputs.blog_post_update, input)
+        row = run(content_service.update_blog_post, info.context.db, id, data)
+        return BlogPost.from_model(row)
+
+    @strawberry.mutation
+    def publish_blog_post(
+        self, info: Info[GraphQLContext], id: int, published: bool = True
+    ) -> BlogPost:
+        _require_user(info)
+        row = run(content_service.set_blog_post_published, info.context.db, id, published)
+        return BlogPost.from_model(row)
+
+    @strawberry.mutation
+    def delete_blog_post(self, info: Info[GraphQLContext], id: int) -> bool:
+        _require_user(info)
+        run(content_service.delete_blog_post, info.context.db, id)
         return True
 
     # ---------------- Subida de imágenes ----------------

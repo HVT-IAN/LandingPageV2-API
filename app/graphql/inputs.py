@@ -11,8 +11,8 @@ from dataclasses import fields as dataclass_fields
 import strawberry
 from strawberry import UNSET
 
-from ..schemas import (AboutData, ContactIn, ProjectCreate, ProjectUpdate, SettingsData,
-                       SkillGroupData, SkillsData, SocialLinkData)
+from ..schemas import (AboutData, BlogPostCreate, BlogPostUpdate, ContactIn, ProjectCreate,
+                       ProjectUpdate, SettingsData, SkillGroupData, SkillsData, SocialLinkData)
 
 
 def provided(value) -> dict:
@@ -116,6 +116,28 @@ class ContactInput:
     website: str = ""  # honeypot
 
 
+@strawberry.input
+class BlogPostCreateInput:
+    slug: str
+    title: str
+    excerpt: str = ""
+    content_html: str = ""
+    date_label: str = ""
+    published: bool = True
+    tags: list[str] = strawberry.field(default_factory=list)
+
+
+@strawberry.input
+class BlogPostUpdateInput:
+    slug: str | None = UNSET
+    title: str | None = UNSET
+    excerpt: str | None = UNSET
+    content_html: str | None = UNSET
+    date_label: str | None = UNSET
+    published: bool | None = UNSET
+    tags: list[str] | None = UNSET
+
+
 # ---------------- Conversión a Pydantic (una sola validación) ----------------
 def settings_data(value: SettingsInput) -> SettingsData:
     return SettingsData(**provided(value))
@@ -151,3 +173,11 @@ def social_links_data(links: list[SocialLinkInput]) -> list[SocialLinkData]:
 
 def contact_data(value: ContactInput) -> ContactIn:
     return ContactIn(**provided(value))
+
+
+def blog_post_create(value: BlogPostCreateInput) -> BlogPostCreate:
+    return BlogPostCreate(**provided(value))
+
+
+def blog_post_update(value: BlogPostUpdateInput) -> BlogPostUpdate:
+    return BlogPostUpdate(**provided(value))

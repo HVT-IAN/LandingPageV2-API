@@ -11,6 +11,7 @@ from enum import Enum
 import strawberry
 
 from ..models import About as AboutModel
+from ..models import BlogPost as BlogPostModel
 from ..models import Message as MessageModel
 from ..models import Project as ProjectModel
 from ..models import SiteSettings as SiteSettingsModel
@@ -324,12 +325,48 @@ class Landing:
         )
 
 
+# ---------------- Blog ----------------
+@strawberry.type
+class BlogPost:
+    id: int
+    slug: str
+    title: str
+    excerpt: str
+    content_html: str
+    date_label: str
+    published: bool
+    position: int
+    tags: list[str]
+    created_at: str
+
+    @classmethod
+    def from_model(cls, row: BlogPostModel) -> "BlogPost":
+        return cls(
+            id=row.id,
+            slug=row.slug,
+            title=row.title,
+            excerpt=row.excerpt or "",
+            content_html=row.content_html or "",
+            date_label=row.date_label or "",
+            published=row.published,
+            position=row.position,
+            tags=list(row.tags or []),
+            created_at=row.created_at.isoformat() if row.created_at else "",
+        )
+
+
 # ---------------- Métricas de tráfico web ----------------
 @strawberry.enum(name="MetricsRange")
 class MetricsRange(Enum):
     LAST_7_DAYS = "last_7_days"
     LAST_30_DAYS = "last_30_days"
     LAST_365_DAYS = "last_365_days"
+
+
+@strawberry.enum(name="MetricsPage")
+class MetricsPage(Enum):
+    LANDING = "landing"
+    DEV_BLOG = "devblog"
 
 
 @strawberry.type
